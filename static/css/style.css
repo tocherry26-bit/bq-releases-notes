@@ -730,6 +730,12 @@ body {
   color: #1d9bf0;
 }
 
+.action-icon-btn.btn-copy-action:hover {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: var(--color-feature);
+}
+
+
 /* Card Body / Content styling */
 .card-body {
   font-size: 15px;

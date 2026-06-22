@@ -22,6 +22,8 @@ const searchClear = document.getElementById('search-clear');
 const typeFilters = document.getElementById('type-filters');
 const timeRadioGroup = document.querySelectorAll('input[name="time-filter"]');
 
+const exportCsvBtn = document.getElementById('export-csv-btn');
+
 const loadingState = document.getElementById('loading-state');
 const errorState = document.getElementById('error-state');
 const errorMessage = document.getElementById('error-message');
@@ -224,6 +226,9 @@ function renderFeed() {
             <span class="type-badge">${update.type}</span>
           </div>
           <div class="card-actions">
+            <button class="action-icon-btn btn-copy-action" title="Copy to Clipboard" aria-label="Copy update text">
+              <i class="fa-regular fa-copy"></i>
+            </button>
             <button class="action-icon-btn btn-tweet-action" title="Tweet about this update" aria-label="Tweet update">
               <i class="fa-brands fa-x-twitter"></i>
             </button>
@@ -239,6 +244,14 @@ function renderFeed() {
       
       // Card selection click
       updateCard.addEventListener('click', (e) => {
+        // If clicked on the copy button, handle copy
+        const copyBtn = e.target.closest('.btn-copy-action');
+        if (copyBtn) {
+          e.stopPropagation();
+          copyToClipboard(update.content_text, copyBtn);
+          return;
+        }
+
         // If clicked on the tweet button, handle tweet separate
         if (e.target.closest('.btn-tweet-action')) {
           e.stopPropagation();
@@ -473,9 +486,108 @@ shareTweetBtn.addEventListener('click', () => {
   showToast('Opened Twitter / X compose screen in a new tab!', 'success');
 });
 
-/* Reload & Retry */
+/* Clipboard Copy Utility Functions */
+function copyToClipboard(text, buttonElement) {
+  const icon = buttonElement.querySelector('i');
+  
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        handleCopySuccess(icon);
+      })
+      .catch(err => {
+        console.error('Failed to copy text using clipboard API: ', err);
+        fallbackCopyToClipboard(text, icon);
+      });
+  } else {
+    fallbackCopyToClipboard(text, icon);
+  }
+}
+
+function handleCopySuccess(icon) {
+  showToast('Copied update to clipboard!', 'success');
+  icon.className = 'fa-solid fa-check';
+  setTimeout(() => {
+    icon.className = 'fa-regular fa-copy';
+  }, 1500);
+}
+
+function fallbackCopyToClipboard(text, icon) {
+  try {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.top = '0';
+    textArea.style.left = '0';
+    textArea.style.position = 'fixed';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (successful) {
+      handleCopySuccess(icon);
+    } else {
+      showToast('Failed to copy to clipboard.', 'error');
+    }
+  } catch (err) {
+    console.error('Fallback copy failed: ', err);
+    showToast('Failed to copy to clipboard.', 'error');
+  }
+}
+
+/* CSV Export Utility Functions */
+function exportToCSV() {
+  const filteredEntries = getFilteredEntries();
+  if (filteredEntries.length === 0) {
+    showToast('No release notes available to export.', 'warning');
+    return;
+  }
+  
+  const headers = ['Date', 'Type', 'Content', 'Link'];
+  const rows = [];
+  
+  filteredEntries.forEach(entry => {
+    entry.updates.forEach(update => {
+      rows.push([
+        entry.date,
+        update.type,
+        update.content_text,
+        entry.link
+      ]);
+    });
+  });
+  
+  const csvContent = [
+    headers.map(h => escapeCSVField(h)).join(','),
+    ...rows.map(row => row.map(field => escapeCSVField(field)).join(','))
+  ].join('\n');
+  
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  
+  link.setAttribute('href', url);
+  link.setAttribute('download', `bq_releases_export_${dateStr}.csv`);
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  showToast(`Successfully exported ${rows.length} updates to CSV!`, 'success');
+}
+
+function escapeCSVField(val) {
+  if (val === null || val === undefined) return '""';
+  let str = String(val);
+  str = str.replace(/"/g, '""');
+  return `"${str}"`;
+}
+
+/* Reload & Retry & Export */
 refreshBtn.addEventListener('click', () => fetchReleases(true));
 retryBtn.addEventListener('click', () => fetchReleases(true));
+exportCsvBtn.addEventListener('click', exportToCSV);
 
 // Initialize application on load
 window.addEventListener('DOMContentLoaded', () => {
