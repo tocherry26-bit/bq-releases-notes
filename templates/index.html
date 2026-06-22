@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar or Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-database animate-pulse"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery</h1>
+                    <span class="subtitle">Release Notes Dashboard</span>
+                </div>
+            </div>
+            
+            <div class="header-controls">
+                <div class="status-indicator" id="status-container">
+                    <span class="status-dot green" id="status-dot"></span>
+                    <span class="status-text" id="status-text">Checking feed...</span>
+                </div>
+                
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i id="refresh-spinner" class="fa-solid fa-rotate"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="app-layout">
+            <!-- Filter Sidebar -->
+            <aside class="filter-sidebar">
+                <div class="sidebar-section">
+                    <h3><i class="fa-solid fa-magnifying-glass"></i> Search</h3>
+                    <div class="search-box">
+                        <input type="text" id="search-input" placeholder="Search updates..." autocomplete="off">
+                        <button class="search-clear-btn" id="search-clear" style="display: none;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3><i class="fa-solid fa-filter"></i> Filter by Type</h3>
+                    <div class="filter-checkboxes" id="type-filters">
+                        <label class="filter-pill active" data-type="all">
+                            <span class="pill-dot"></span>
+                            All Updates
+                        </label>
+                        <label class="filter-pill" data-type="feature">
+                            <span class="pill-badge type-feature">Feature</span>
+                        </label>
+                        <label class="filter-pill" data-type="announcement">
+                            <span class="pill-badge type-announcement">Announcement</span>
+                        </label>
+                        <label class="filter-pill" data-type="changed">
+                            <span class="pill-badge type-changed">Changed</span>
+                        </label>
+                        <label class="filter-pill" data-type="deprecated">
+                            <span class="pill-badge type-deprecated">Deprecated</span>
+                        </label>
+                        <label class="filter-pill" data-type="bugfix">
+                            <span class="pill-badge type-bugfix">Bug Fix</span>
+                        </label>
+                        <label class="filter-pill" data-type="general">
+                            <span class="pill-badge type-general">General</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3><i class="fa-solid fa-calendar-days"></i> Time Range</h3>
+                    <div class="filter-radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="time-filter" value="all" checked>
+                            <span class="radio-custom"></span>
+                            All Time
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="time-filter" value="7">
+                            <span class="radio-custom"></span>
+                            Last 7 Days
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="time-filter" value="30">
+                            <span class="radio-custom"></span>
+                            Last 30 Days
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="time-filter" value="90">
+                            <span class="radio-custom"></span>
+                            Last 90 Days
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sidebar-section help-section">
+                    <p><i class="fa-solid fa-circle-info"></i> Click any update card to highlight it, and use the Twitter button to customize & share the update.</p>
+                </div>
+            </aside>
+
+            <!-- Main Feed -->
+            <main class="feed-container">
+                <div id="loading-state" class="loading-state">
+                    <div class="spinner-large"></div>
+                    <p>Fetching latest release notes from Google Cloud...</p>
+                </div>
+
+                <div id="error-state" class="error-state" style="display: none;">
+                    <div class="error-icon">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                    </div>
+                    <h2>Unable to load release notes</h2>
+                    <p id="error-message">Unknown error occurred.</p>
+                    <button class="btn btn-secondary" id="retry-btn">
+                        <i class="fa-solid fa-arrows-rotate"></i> Retry
+                    </button>
+                </div>
+
+                <div id="no-results-state" class="no-results-state" style="display: none;">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <h3>No release notes match your filters</h3>
+                    <p>Try adjusting your search query or filters.</p>
+                    <button class="btn btn-outline" id="clear-filters-btn">Reset Filters</button>
+                </div>
+
+                <div id="releases-feed" class="releases-feed" style="display: none;">
+                    <!-- Dynamically populated via JS -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Twitter Compose Modal (using native <dialog>) -->
+    <dialog id="tweet-dialog" class="tweet-modal">
+        <div class="modal-content">
+            <header class="modal-header">
+                <h2><i class="fa-brands fa-x-twitter"></i> Compose Tweet</h2>
+                <button class="modal-close" id="close-dialog-btn" aria-label="Close dialog">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </header>
+            <div class="modal-body">
+                <div class="selected-update-preview">
+                    <div class="preview-meta">
+                        <span class="preview-badge" id="modal-update-badge">Feature</span>
+                        <span class="preview-date" id="modal-update-date">June 17, 2026</span>
+                    </div>
+                    <div class="preview-text-block" id="modal-update-snippet">
+                        <!-- Brief text of the selected update -->
+                    </div>
+                </div>
+
+                <div class="tweet-editor-container">
+                    <label for="tweet-textarea">Customize your Tweet content:</label>
+                    <textarea id="tweet-textarea" rows="6" maxlength="280"></textarea>
+                    <div class="tweet-editor-footer">
+                        <span class="char-counter" id="tweet-char-counter">280 characters remaining</span>
+                    </div>
+                </div>
+            </div>
+            <footer class="modal-footer">
+                <button class="btn btn-outline" id="cancel-dialog-btn">Cancel</button>
+                <button class="btn btn-twitter" id="share-tweet-btn">
+                    <i class="fa-brands fa-x-twitter"></i> Tweet Now
+                </button>
+            </footer>
+        </div>
+    </dialog>
+
+    <!-- Custom Notification Toast -->
+    <div id="toast" class="toast-container"></div>
+
+    <!-- Javascript -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
